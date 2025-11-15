@@ -1,11 +1,12 @@
-def RegisterValue := BitVec 64
-def RegisterID := Fin 11
+abbrev RegisterValue := BitVec 64
+abbrev RegisterID := Fin 11
+abbrev Registers := RegisterID → RegisterValue
 
 structure MachineState where
   registers : RegisterID → RegisterValue
   pc : Nat
 
-def ImmediateValue := BitVec 32
+abbrev ImmediateValue := BitVec 32
 
 inductive Instruction where
   | MOVK (dst : RegisterID) (val : ImmediateValue)
