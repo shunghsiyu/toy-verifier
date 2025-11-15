@@ -1,0 +1,10 @@
+name = "toy-verifier"
+version = "0.1.0"
+defaultTargets = ["toy-verifier"]
+
+[[lean_lib]]
+name = "ToyVerifier"
+
+[[lean_exe]]
+name = "toy-verifier"
+root = "Main"
