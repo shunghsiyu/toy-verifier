@@ -76,3 +76,13 @@ def step (state : MachineState) (prog : Program) : MachineState :=
   let newState : MachineState := step initialState program
   get_reg newState.registers RegisterID.R0 == 0x0000000000000007#64
 )
+
+def runHelper (prog : Program) (currentState : MachineState) (fuel : Nat) : MachineState :=
+  match fuel with
+  | 0 => currentState
+  | n + 1 =>
+    let newState : MachineState := step currentState prog
+    if currentState.pc == newState.pc then -- no advancement mean halted
+      currentState
+    else
+      runHelper prog newState n
