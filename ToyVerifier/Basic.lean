@@ -25,6 +25,8 @@ def set_reg (regs : Registers) (id : RegisterID) (val : RegisterValue) : Registe
     else
       regs currentID
 
+#guard get_reg (set_reg (fun _ => (BitVec.ofNat 64 0)) RegisterID.R0 (BitVec.ofNat 64 7)) RegisterID.R0 == 0x0000000000000007#64
+
 structure MachineState where
   registers : RegisterID → RegisterValue
   pc : Nat
@@ -48,6 +50,11 @@ def stepInsn (regs : Registers) (insn : Instruction) : Registers :=
   | .SUBK dst val => set_reg regs dst (get_reg regs dst - val.signExtend 64)
   | .SUBX dst src => set_reg regs dst (get_reg regs dst - get_reg regs src)
 
+#guard (
+  let newRegs : Registers := stepInsn (fun _ => 0) (Instruction.MOVK RegisterID.R0 7)
+  get_reg newRegs RegisterID.R0 == 0x0000000000000007#64
+)
+
 abbrev Program := Array Instruction
 
 def step (state : MachineState) (prog : Program) : MachineState :=
@@ -56,3 +63,16 @@ def step (state : MachineState) (prog : Program) : MachineState :=
     let registers : Registers := stepInsn state.registers insn
     { registers := registers, pc := state.pc + 1 }
   | none => state
+
+#guard (
+  let registers : Registers := fun _ => (BitVec.ofNat 64 0)
+  let initialState : MachineState := {
+    registers := registers,
+    pc := 0,
+  }
+  let program : Program := #[
+    Instruction.MOVK RegisterID.R0 (7 : ImmediateValue)
+  ]
+  let newState : MachineState := step initialState program
+  get_reg newState.registers RegisterID.R0 == 0x0000000000000007#64
+)
