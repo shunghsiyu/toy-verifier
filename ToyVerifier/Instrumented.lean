@@ -28,10 +28,6 @@ end Registers
 
 end Shadow
 
-structure InstrumentedState where
-  shadowRegisters : Shadow.Registers
-  state : MachineState
-
 def instructionSafe (shadow : Shadow.Registers) (insn : Instruction) : Bool :=
   match insn with
   | .MOVK _ _ =>
@@ -52,5 +48,34 @@ def stepInsn (shadow : Shadow.Registers) (insn : Instruction) : Shadow.Registers
   | .MOVK dst _ | .MOVX dst _
   | .ADDK dst _ | .ADDX dst _
   | .SUBK dst _ | .SUBX dst _ => shadow.set dst .Initialized
+
+structure State where
+  shadow : Shadow.Registers
+  machine : Interpreter.MachineState
+
+def step (state : State) (prog : Program) : Option State :=
+  match prog[state.machine.pc]? with
+  | none => some state -- no more instruction to run
+  | some insn =>
+    if instructionSafe state.shadow insn then
+      some {
+        shadow := stepInsn state.shadow insn
+        machine := Interpreter.step state.machine prog
+      }
+    else
+      none -- unsafe instruction
+
+#guard (
+  -- Helper to create a blank state (all concrete regs 0, all shadow regs Uninitialized)
+  let emptyState : State := {
+    shadow := fun _ => .Uninitialized,
+    machine := { registers := fun _ => (BitVec.ofNat 64 0), pc := 0 }
+  }
+  -- Create a program with a BUG: "MOVX R0, R1" (Reading R1 before writing it!)
+  let buggyProg : Program := #[
+    .MOVX .R0 .R1
+  ]
+  (step emptyState buggyProg).isNone
+)
 
 end ToyVerifier.Instrumented

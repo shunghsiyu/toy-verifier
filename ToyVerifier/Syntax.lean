@@ -21,3 +21,5 @@ inductive Instruction where
   | ADDX (dst : RegisterID) (src : RegisterID)
   | SUBK (dst : RegisterID) (val : ImmediateValue)
   | SUBX (dst : RegisterID) (src : RegisterID)
+
+abbrev Program := Array Instruction

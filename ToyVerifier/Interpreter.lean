@@ -1,5 +1,7 @@
 import ToyVerifier.Syntax
 
+namespace ToyVerifier.Interpreter
+
 abbrev RegisterValue := BitVec 64
 abbrev Registers := RegisterID → RegisterValue
 
@@ -32,8 +34,6 @@ def stepInsn (regs : Registers) (insn : Instruction) : Registers :=
   let newRegs : Registers := stepInsn (fun _ => 0) (Instruction.MOVK RegisterID.R0 7)
   get_reg newRegs RegisterID.R0 == 0x0000000000000007#64
 )
-
-abbrev Program := Array Instruction
 
 def step (state : MachineState) (prog : Program) : MachineState :=
   match (prog[state.pc]? : Option Instruction) with
@@ -83,3 +83,5 @@ def run (prog : Program) : RegisterValue :=
   ]
   run program == 0x0000000000000009#64
 )
+
+end ToyVerifier.Interpreter
