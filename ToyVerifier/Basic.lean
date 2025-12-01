@@ -71,7 +71,7 @@ def step (state : MachineState) (prog : Program) : MachineState :=
     pc := 0,
   }
   let program : Program := #[
-    Instruction.MOVK RegisterID.R0 (7 : ImmediateValue)
+    Instruction.MOVK RegisterID.R0 (7 : ImmediateValue),
   ]
   let newState : MachineState := step initialState program
   get_reg newState.registers RegisterID.R0 == 0x0000000000000007#64
@@ -86,3 +86,22 @@ def runHelper (prog : Program) (currentState : MachineState) (fuel : Nat) : Mach
       currentState
     else
       runHelper prog newState n
+
+def run (prog : Program) : RegisterValue :=
+  let initialState : MachineState := {
+    registers := fun _ => (BitVec.ofNat 64 0),
+    pc := 0,
+  }
+  let maxFuel : Nat := 1000
+  let finalState : MachineState := runHelper prog initialState maxFuel
+  finalState.registers RegisterID.R0
+
+#guard (
+  let program : Program := #[
+    Instruction.MOVK RegisterID.R0 (7 : ImmediateValue),
+    Instruction.MOVK RegisterID.R1 (3 : ImmediateValue),
+    Instruction.SUBK RegisterID.R1 (1 : ImmediateValue),
+    Instruction.ADDX RegisterID.R0 RegisterID.R1,
+  ]
+  run program == 0x0000000000000009#64
+)
