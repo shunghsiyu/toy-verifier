@@ -65,12 +65,14 @@ def runHelper (prog : Program) (currentState : MachineState) (fuel : Nat) : Mach
     else
       runHelper prog newState n
 
+def initialState : MachineState := {
+  registers := fun _ => (BitVec.ofNat 64 0),
+  pc := 0,
+}
+
+def maxFuel : Nat := 1000
+
 def run (prog : Program) : RegisterValue :=
-  let initialState : MachineState := {
-    registers := fun _ => (BitVec.ofNat 64 0),
-    pc := 0,
-  }
-  let maxFuel : Nat := 1000
   let finalState : MachineState := runHelper prog initialState maxFuel
   finalState.registers RegisterID.R0
 

@@ -69,13 +69,66 @@ def step (state : State) (prog : Program) : Option State :=
   -- Helper to create a blank state (all concrete regs 0, all shadow regs Uninitialized)
   let emptyState : State := {
     shadow := fun _ => .Uninitialized,
-    machine := { registers := fun _ => (BitVec.ofNat 64 0), pc := 0 }
+    machine := Interpreter.initialState
   }
   -- Create a program with a BUG: "MOVX R0, R1" (Reading R1 before writing it!)
   let buggyProg : Program := #[
     .MOVX .R0 .R1
   ]
   (step emptyState buggyProg).isNone
+)
+
+def runHelper (prog : Program) (currentState : State) (fuel : Nat) : Option State :=
+  match fuel with
+  | 0 => some currentState
+  | n + 1 =>
+    match step currentState prog with
+    | none => none
+    | some state =>
+      if state.machine.pc == currentState.machine.pc then
+        some currentState
+      else
+        runHelper prog state n
+
+def initialState : State := {
+    shadow := fun _ => .Uninitialized,
+    machine := Interpreter.initialState
+}
+
+def run (prog : Program) : Option Interpreter.RegisterValue :=
+  match runHelper prog initialState Interpreter.maxFuel with
+  | none => none
+  | some state =>
+    if state.shadow.get .R0 == .Uninitialized then
+      none -- can't return R0 if it hasn't been set
+    else
+      some (Interpreter.get_reg state.machine.registers .R0)
+
+#guard (
+  -- Same bug, "MOVX R0, R1" (Reading R1 before writing it!)
+  let buggyProg : Program := #[
+    .MOVX .R0 .R1
+  ]
+  (run buggyProg).isNone
+)
+
+#guard (
+  -- R0 is return but it is uninitialized
+  let buggyProg : Program := #[
+    .MOVK .R1 (7 : ImmediateValue)
+  ]
+  (run buggyProg).isNone
+)
+
+#guard (
+  -- Valid program with some calculations
+  let program : Program := #[
+    Instruction.MOVK RegisterID.R0 (7 : ImmediateValue),
+    Instruction.MOVK RegisterID.R1 (3 : ImmediateValue),
+    Instruction.SUBK RegisterID.R1 (1 : ImmediateValue),
+    Instruction.ADDX RegisterID.R0 RegisterID.R1,
+  ]
+  run program == some 0x0000000000000009#64
 )
 
 end ToyVerifier.Instrumented
