@@ -1,5 +1,5 @@
 -- This file contains the code for the "Reference Monitor"
-import ToyVerifier.Interpreter
+import ToyVerifier.Machine
 
 namespace ToyVerifier.Instrumented
 
@@ -30,17 +30,13 @@ end Shadow
 
 def instructionSafe (shadow : Shadow.Registers) (insn : Instruction) : Bool :=
   match insn with
-  | .MOVK _ _ =>
-    -- overwrites whatever value in target register, always safe
+  | .MOVK _ _ => -- overwrites whatever value in target register, always safe
     true
-  | .MOVX _ src =>
-    -- overwrites whatever value in target register, safe as long as the source register is not uninitialized
+  | .MOVX _ src => -- overwrites whatever value in target register, safe as long as the source register is not uninitialized
     shadow src != .Uninitialized
-  | .ADDK dst _ | .SUBK dst _ =>
-    -- dst value is first read to be added/subtracted with immediate, so it needs to be initialized
+  | .ADDK dst _ | .SUBK dst _ => -- dst value is first read to be added/subtracted with immediate, so it needs to be initialized
     shadow dst != .Uninitialized
-  | .ADDX dst src | .SUBX dst src =>
-    -- both src and dst are read to be added/subtracted together, so both should be initialized
+  | .ADDX dst src | .SUBX dst src => -- both src and dst are read to be added/subtracted together, so both should be initialized
     shadow dst != .Uninitialized && shadow src != .Uninitialized
 
 def stepInsn (shadow : Shadow.Registers) (insn : Instruction) : Shadow.Registers :=
@@ -51,7 +47,7 @@ def stepInsn (shadow : Shadow.Registers) (insn : Instruction) : Shadow.Registers
 
 structure State where
   shadow : Shadow.Registers
-  machine : Interpreter.MachineState
+  machine : Machine.State
 
 def step (state : State) (prog : Program) : Option State :=
   match prog[state.machine.pc]? with
@@ -60,16 +56,15 @@ def step (state : State) (prog : Program) : Option State :=
     if instructionSafe state.shadow insn then
       some {
         shadow := stepInsn state.shadow insn
-        machine := Interpreter.step state.machine prog
+        machine := Machine.step state.machine prog
       }
     else
       none -- unsafe instruction
 
 #guard (
-  -- Helper to create a blank state (all concrete regs 0, all shadow regs Uninitialized)
   let emptyState : State := {
     shadow := fun _ => .Uninitialized,
-    machine := Interpreter.initialState
+    machine := Machine.initialState
   }
   -- Create a program with a BUG: "MOVX R0, R1" (Reading R1 before writing it!)
   let buggyProg : Program := #[
@@ -92,17 +87,17 @@ def runHelper (prog : Program) (currentState : State) (fuel : Nat) : Option Stat
 
 def initialState : State := {
     shadow := fun _ => .Uninitialized,
-    machine := Interpreter.initialState
+    machine := Machine.initialState
 }
 
-def run (prog : Program) : Option Interpreter.RegisterValue :=
-  match runHelper prog initialState Interpreter.maxFuel with
+def run (prog : Program) : Option Machine.RegisterValue :=
+  match runHelper prog initialState Machine.maxFuel with
   | none => none
   | some state =>
     if state.shadow.get .R0 == .Uninitialized then
       none -- can't return R0 if it hasn't been set
     else
-      some (Interpreter.get_reg state.machine.registers .R0)
+      some (state.machine.registers.get .R0)
 
 #guard (
   -- Same bug, "MOVX R0, R1" (Reading R1 before writing it!)
