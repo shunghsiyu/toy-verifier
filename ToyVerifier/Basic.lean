@@ -1,16 +1,4 @@
-inductive RegisterID where
-| R0
-| R1
-| R2
-| R3
-| R4
-| R5
-| R6
-| R7
-| R8
-| R9
-| R10
-deriving BEq, Repr
+import ToyVerifier.Syntax
 
 abbrev RegisterValue := BitVec 64
 abbrev Registers := RegisterID → RegisterValue
@@ -30,16 +18,6 @@ def set_reg (regs : Registers) (id : RegisterID) (val : RegisterValue) : Registe
 structure MachineState where
   registers : RegisterID → RegisterValue
   pc : Nat
-
-abbrev ImmediateValue := BitVec 32
-
-inductive Instruction where
-  | MOVK (dst : RegisterID) (val : ImmediateValue)
-  | MOVX (dst : RegisterID) (src : RegisterID)
-  | ADDK (dst : RegisterID) (val : ImmediateValue)
-  | ADDX (dst : RegisterID) (src : RegisterID)
-  | SUBK (dst : RegisterID) (val : ImmediateValue)
-  | SUBX (dst : RegisterID) (src : RegisterID)
 
 def stepInsn (regs : Registers) (insn : Instruction) : Registers :=
   match insn with
