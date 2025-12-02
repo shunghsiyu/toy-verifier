@@ -56,9 +56,39 @@ def stepInsn (regs : Abstract.Registers) (insn : Instruction) : Abstract.Registe
   | .ADDK dst _ | .ADDX dst _
   | .SUBK dst _ | .SUBX dst _ => regs.set dst .Initialized
 
+inductive Error where
+| RegisterUninitialized (pc : Nat) (reg : RegisterID)
+deriving Repr, BEq
+
 structure State where
   registers : Abstract.Registers
   pc : Nat
 deriving Repr, BEq
+
+def step (state : State) (prog : Program) : Except Error State :=
+  match prog[state.pc]? with
+  | none => Except.ok state -- no more instruction to run
+  | some insn => do
+    instructionSafe state.registers insn
+      |> Except.mapError (fun reg => .RegisterUninitialized state.pc reg)
+
+    return {
+      registers := stepInsn state.registers insn,
+      pc := state.pc + 1,
+    }
+
+#guard (
+  let emptyState : State := {
+    registers := fun _ => .Uninitialized,
+    pc := 0
+  }
+  -- Create a program with a BUG: "MOVX R0, R1" (Reading R1 before writing it!)
+  let buggyProg : Program := #[
+    .MOVX .R0 .R1
+  ]
+  match step emptyState buggyProg with
+  | .error e => e == .RegisterUninitialized 0 .R1
+  | _ => false
+)
 
 end ToyVerifier.Verifier
