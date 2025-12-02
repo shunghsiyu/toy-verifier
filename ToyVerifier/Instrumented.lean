@@ -102,7 +102,7 @@ def runHelper (prog : Program) (current : State) (fuel : Nat) : Except Error Sta
   | n + 1 => do
     let next ← step current prog
     if next.machine.pc == current.machine.pc then
-      pure current
+      return current
     else
       runHelper prog next n
 
@@ -111,21 +111,21 @@ def initialState : State := {
     machine := Machine.initialState
 }
 
-def run (prog : Program) : Option Machine.RegisterValue :=
-  match runHelper prog initialState Machine.maxFuel with
-  | none => none
-  | some state =>
-    if state.shadow.get .R0 == .Uninitialized then
-      none -- can't return R0 if it hasn't been set
-    else
-      some (state.machine.registers.get .R0)
+def run (prog : Program) : Except Error Machine.RegisterValue := do
+  let state ← runHelper prog initialState Machine.maxFuel
+  if state.shadow.get .R0 == .Uninitialized then
+    throw (.RegisterUninitialized state.machine.pc .R0)
+  else
+    return state.machine.registers.get .R0
 
 #guard (
   -- Same bug, "MOVX R0, R1" (Reading R1 before writing it!)
   let buggyProg : Program := #[
     .MOVX .R0 .R1
   ]
-  (run buggyProg).isNone
+  match run buggyProg with
+  | .ok _ => false
+  | .error e => e == .RegisterUninitialized 0 .R1
 )
 
 #guard (
@@ -133,7 +133,9 @@ def run (prog : Program) : Option Machine.RegisterValue :=
   let buggyProg : Program := #[
     .MOVK .R1 (7 : ImmediateValue)
   ]
-  (run buggyProg).isNone
+  match run buggyProg with
+  | .ok _ => false
+  | .error e => e == .RegisterUninitialized 1 .R0
 )
 
 #guard (
@@ -144,7 +146,7 @@ def run (prog : Program) : Option Machine.RegisterValue :=
     Instruction.SUBK RegisterID.R1 (1 : ImmediateValue),
     Instruction.ADDX RegisterID.R0 RegisterID.R1,
   ]
-  run program == some 0x0000000000000009#64
+  (run program).toOption == some 0x0000000000000009#64
 )
 
 end ToyVerifier.Instrumented
