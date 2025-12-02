@@ -18,7 +18,14 @@ def set (regs : Registers) (id : RegisterID) (val : RegisterValue) : Registers :
       regs currentID
 
 instance : BEq Registers where
-  beq r1 r2 := allRegs.all (fun reg => r1.get reg == r2.get reg)
+  beq r1 r2 := allRegs.all (fun reg => r1 reg == r2 reg)
+
+def dump (regs : Registers) : List (RegisterID × RegisterValue) :=
+  allRegs.map (fun r => (r, regs r))
+
+instance : Repr Registers where
+  reprPrec r prec :=
+    reprPrec (dump r) prec
 
 end Registers
 
@@ -27,7 +34,7 @@ end Registers
 structure State where
   registers : Registers
   pc : Nat
-deriving BEq
+deriving BEq, Repr
 
 def stepInsn (regs : Registers) (insn : Instruction) : Registers :=
   match insn with

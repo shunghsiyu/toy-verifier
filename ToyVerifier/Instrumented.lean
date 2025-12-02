@@ -33,6 +33,13 @@ def checkInit (shadow : Shadow.Registers) (reg : RegisterID) : Except RegisterID
 instance : BEq Registers where
   beq r1 r2 := allRegs.all (fun reg => r1.get reg == r2.get reg)
 
+def dump (regs : Registers) : List (RegisterID × RegisterType) :=
+  allRegs.map (fun r => (r, regs r))
+
+instance : Repr Registers where
+  reprPrec r prec :=
+    reprPrec (dump r) prec
+
 end Registers
 
 end Shadow
@@ -61,7 +68,7 @@ deriving Repr, BEq
 structure State where
   shadow : Shadow.Registers
   machine : Machine.State
-deriving BEq
+deriving BEq, Repr
 
 def step (state : State) (prog : Program) : Except Error State :=
   match prog[state.machine.pc]? with
