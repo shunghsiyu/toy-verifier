@@ -14,30 +14,36 @@ abbrev Registers := RegisterID → RegisterType
 
 namespace Registers
 
-def get (regFile : Shadow.Registers) (reg : RegisterID) : RegisterType :=
-  regFile reg
+def get (shadow : Shadow.Registers) (reg : RegisterID) : RegisterType :=
+  shadow reg
 
-def set (regFile : Shadow.Registers) (reg : RegisterID) (t : RegisterType) : Shadow.Registers :=
+def set (shadow : Shadow.Registers) (reg : RegisterID) (t : RegisterType) : Shadow.Registers :=
   fun (currentReg : RegisterID) =>
     if (currentReg == reg) then
       t
     else
-      regFile currentReg
+      shadow currentReg
+
+def checkInit (shadow : Shadow.Registers) (reg : RegisterID) : Except RegisterID Unit :=
+  if shadow.get reg == .Uninitialized then
+    Except.error reg
+  else
+    Except.ok ()
 
 end Registers
 
 end Shadow
 
-def instructionSafe (shadow : Shadow.Registers) (insn : Instruction) : Bool :=
+def instructionSafe (shadow : Shadow.Registers) (insn : Instruction) : Except RegisterID Unit :=
   match insn with
   | .MOVK _ _ => -- overwrites whatever value in target register, always safe
-    true
+    Except.ok ()
   | .MOVX _ src => -- overwrites whatever value in target register, safe as long as the source register is not uninitialized
-    shadow src != .Uninitialized
+    shadow.checkInit src
   | .ADDK dst _ | .SUBK dst _ => -- dst value is first read to be added/subtracted with immediate, so it needs to be initialized
-    shadow dst != .Uninitialized
+    shadow.checkInit dst
   | .ADDX dst src | .SUBX dst src => -- both src and dst are read to be added/subtracted together, so both should be initialized
-    shadow dst != .Uninitialized && shadow src != .Uninitialized
+    shadow.checkInit src *> shadow.checkInit dst
 
 def stepInsn (shadow : Shadow.Registers) (insn : Instruction) : Shadow.Registers :=
   match insn with
@@ -45,21 +51,26 @@ def stepInsn (shadow : Shadow.Registers) (insn : Instruction) : Shadow.Registers
   | .ADDK dst _ | .ADDX dst _
   | .SUBK dst _ | .SUBX dst _ => shadow.set dst .Initialized
 
+inductive Error where
+| RegisterUninitialized (pc : Nat) (reg : RegisterID)
+deriving Repr, BEq
+
 structure State where
   shadow : Shadow.Registers
   machine : Machine.State
 
-def step (state : State) (prog : Program) : Option State :=
+def step (state : State) (prog : Program) : Except Error State :=
   match prog[state.machine.pc]? with
-  | none => some state -- no more instruction to run
+  | none => Except.ok state -- no more instruction to run
   | some insn =>
-    if instructionSafe state.shadow insn then
-      some {
+    match instructionSafe state.shadow insn with
+    | Except.ok _ =>
+      Except.ok {
         shadow := stepInsn state.shadow insn
         machine := Machine.step state.machine prog
       }
-    else
-      none -- unsafe instruction
+    | Except.error reg =>
+      Except.error (.RegisterUninitialized state.machine.pc reg)
 
 #guard (
   let emptyState : State := {
