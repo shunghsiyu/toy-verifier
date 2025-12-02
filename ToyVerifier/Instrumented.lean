@@ -91,7 +91,9 @@ def step (state : State) (prog : Program) : Except Error State :=
   let buggyProg : Program := #[
     .MOVX .R0 .R1
   ]
-  (step emptyState buggyProg).isNone
+  match step emptyState buggyProg with
+  | .error e => e == .RegisterUninitialized 0 .R1
+  | _ => false
 )
 
 def runHelper (prog : Program) (currentState : State) (fuel : Nat) : Option State :=
