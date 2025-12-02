@@ -17,6 +17,9 @@ def set (regs : Registers) (id : RegisterID) (val : RegisterValue) : Registers :
     else
       regs currentID
 
+instance : BEq Registers where
+  beq r1 r2 := allRegs.all (fun reg => r1.get reg == r2.get reg)
+
 end Registers
 
 #guard Registers.get (Registers.set (fun _ => (BitVec.ofNat 64 0)) RegisterID.R0 (BitVec.ofNat 64 7)) RegisterID.R0 == 0x0000000000000007#64
@@ -24,6 +27,7 @@ end Registers
 structure State where
   registers : Registers
   pc : Nat
+deriving BEq
 
 def stepInsn (regs : Registers) (insn : Instruction) : Registers :=
   match insn with
