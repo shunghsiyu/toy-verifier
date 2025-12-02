@@ -1,5 +1,6 @@
-import ToyVerifier.Syntax
+import ToyVerifier.Machine
 import ToyVerifier.Types
+import ToyVerifier.Syntax
 
 namespace ToyVerifier.Verifier
 
@@ -89,6 +90,59 @@ def step (state : State) (prog : Program) : Except Error State :=
   match step emptyState buggyProg with
   | .error e => e == .RegisterUninitialized 0 .R1
   | _ => false
+)
+
+def checkHelper (prog : Program) (current : State) (fuel : Nat) : Except Error State :=
+  match fuel with
+  | 0 => Except.ok current
+  | n + 1 => do
+    let next ← step current prog
+    if next.pc == current.pc then
+      return current
+    else
+      checkHelper prog next n
+
+def initialState : State := {
+  registers := fun _ => .Uninitialized,
+  pc := 0
+}
+
+def check (prog : Program) : Except Error Unit := do
+  let state ← checkHelper prog initialState Machine.maxFuel
+  if state.registers.get .R0 == .Uninitialized then
+    throw (.RegisterUninitialized state.pc .R0)
+  else
+    return
+
+#guard (
+  -- Same bug, "MOVX R0, R1" (Reading R1 before writing it!)
+  let buggyProg : Program := #[
+    .MOVX .R0 .R1
+  ]
+  match check buggyProg with
+  | .ok _ => false
+  | .error e => e == .RegisterUninitialized 0 .R1
+)
+
+#guard (
+  -- R0 is return but it is uninitialized
+  let buggyProg : Program := #[
+    .MOVK .R1 (7 : ImmediateValue)
+  ]
+  match check buggyProg with
+  | .ok _ => false
+  | .error e => e == .RegisterUninitialized 1 .R0
+)
+
+#guard (
+  -- Valid program with some calculations
+  let program : Program := #[
+    Instruction.MOVK RegisterID.R0 (7 : ImmediateValue),
+    Instruction.MOVK RegisterID.R1 (3 : ImmediateValue),
+    Instruction.SUBK RegisterID.R1 (1 : ImmediateValue),
+    Instruction.ADDX RegisterID.R0 RegisterID.R1,
+  ]
+  (check program).isOk
 )
 
 end ToyVerifier.Verifier
