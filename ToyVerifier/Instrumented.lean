@@ -1,12 +1,8 @@
 -- This file contains the code for the "Reference Monitor"
 import ToyVerifier.Machine
+import ToyVerifier.Types
 
 namespace ToyVerifier.Instrumented
-
-inductive RegisterType where
-| Uninitialized
-| Initialized
-deriving Repr, BEq
 
 namespace Shadow
 
