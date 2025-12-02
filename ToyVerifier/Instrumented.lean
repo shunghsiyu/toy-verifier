@@ -62,15 +62,14 @@ structure State where
 def step (state : State) (prog : Program) : Except Error State :=
   match prog[state.machine.pc]? with
   | none => Except.ok state -- no more instruction to run
-  | some insn =>
-    match instructionSafe state.shadow insn with
-    | Except.ok _ =>
-      Except.ok {
-        shadow := stepInsn state.shadow insn
-        machine := Machine.step state.machine prog
-      }
-    | Except.error reg =>
-      Except.error (.RegisterUninitialized state.machine.pc reg)
+  | some insn => do
+    instructionSafe state.shadow insn
+      |> Except.mapError (fun reg => .RegisterUninitialized state.machine.pc reg)
+
+    return {
+      shadow := stepInsn state.shadow insn,
+      machine := Machine.step state.machine prog,
+    }
 
 #guard (
   let emptyState : State := {
