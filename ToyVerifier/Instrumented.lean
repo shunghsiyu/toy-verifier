@@ -96,17 +96,15 @@ def step (state : State) (prog : Program) : Except Error State :=
   | _ => false
 )
 
-def runHelper (prog : Program) (currentState : State) (fuel : Nat) : Option State :=
+def runHelper (prog : Program) (current : State) (fuel : Nat) : Except Error State :=
   match fuel with
-  | 0 => some currentState
-  | n + 1 =>
-    match step currentState prog with
-    | none => none
-    | some state =>
-      if state.machine.pc == currentState.machine.pc then
-        some currentState
-      else
-        runHelper prog state n
+  | 0 => .ok current
+  | n + 1 => do
+    let next ← step current prog
+    if next.machine.pc == current.machine.pc then
+      pure current
+    else
+      runHelper prog next n
 
 def initialState : State := {
     shadow := fun _ => .Uninitialized,
