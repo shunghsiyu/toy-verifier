@@ -28,6 +28,79 @@ theorem instructionSafe_consistent (regs : RegisterID → RegisterType) (insn : 
     intro h
     exact h
 
+theorem stepInsn_consistent :
+  Verifier.stepInsn = Instrumented.stepInsn := by
+  funext regs insn
+  cases insn
+  case MOVK | MOVX | ADDK | SUBK | ADDX | SUBX =>
+    dsimp [Verifier.stepInsn, Instrumented.stepInsn]
+    rfl
+
+def Consistent (v : Verifier.State) (i : Instrumented.State) : Prop :=
+  v.pc = i.machine.pc ∧ v.registers = i.shadow
+
+theorem step_consistent (prog : Program) (v : Verifier.State) (i : Instrumented.State) :
+  Consistent v i →
+  ∀ vNext, Verifier.step v prog = Except.ok vNext →
+  ∃ iNext, Instrumented.step i prog = Except.ok iNext ∧ Consistent vNext iNext := by
+  intro h_cons
+  intro vNext
+  intro h_v_step
+  have h_pc_same : v.pc = i.machine.pc := h_cons.left
+  have h_regs_same : v.registers = i.shadow := h_cons.right
+  -- We need to look inside step. It depends on looking up the instruction.
+  -- Since v and i are Consistent, v.pc = i.machine.pc.
+  -- Let's define the lookup result.
+  cases h_vlookup : prog[v.pc]? with
+  | none =>
+    -- Case 1: Program Halted (None)
+    simp [Verifier.step, h_vlookup] at h_v_step
+    rw [←h_v_step]
+    exists i
+    constructor
+    . simp [Instrumented.step]
+      rw [←h_pc_same]
+      simp [h_vlookup]
+    . exact h_cons
+  | some insn =>
+    -- Case 2: Instruction Found (Some)
+    simp [Verifier.step, h_vlookup] at h_v_step
+    cases h_safe : Verifier.instructionSafe v.registers insn with
+    | error =>
+      -- Cannot happen, we already know that "Verifier.step v prog = Except.ok vNext", so there is no way that Verifier.instructionSafe failed
+      simp [h_safe] at h_v_step
+      simp [Except.mapError] at h_v_step
+      simp [Functor.map] at h_v_step
+      dsimp [Except.map] at h_v_step
+      injection h_v_step
+    | ok =>
+      simp [h_safe] at h_v_step
+      simp [Except.mapError] at h_v_step
+      simp [Functor.map, Except.map] at h_v_step
+      rw [←h_v_step]
+      exists {
+        shadow := Instrumented.stepInsn i.shadow insn,
+        machine := Machine.step i.machine prog,
+      }
+      constructor
+      . simp [Instrumented.step]
+        rw [←h_pc_same]
+        simp [h_vlookup]
+        simp [Except.mapError]
+        have h_i_safe : Instrumented.instructionSafe i.shadow insn = Except.ok () := by
+          apply instructionSafe_consistent
+          rw [←h_regs_same]
+          exact h_safe
+        simp [h_i_safe]
+        simp [Functor.map]
+        simp [Except.map]
+      . simp [Machine.step]
+        rw [←h_pc_same]
+        simp [h_vlookup]
+        simp [stepInsn_consistent]
+        simp [Consistent]
+        rw [←h_regs_same]
+
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
   ∃ v, Instrumented.run p = Except.ok v := by
