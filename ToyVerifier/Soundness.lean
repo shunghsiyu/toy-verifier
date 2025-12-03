@@ -15,19 +15,16 @@ theorem instructionSafe_consistent (regs : RegisterID → RegisterType) (insn : 
   case MOVX =>
     dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
     dsimp [Verifier.Abstract.Registers.checkInit, Instrumented.Shadow.Registers.checkInit]
-    dsimp [Instrumented.Shadow.Registers.get]
     intro h
     exact h
   case ADDK | SUBK =>
     dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
     dsimp [Verifier.Abstract.Registers.checkInit, Instrumented.Shadow.Registers.checkInit]
-    dsimp [Instrumented.Shadow.Registers.get]
     intro h
     exact h
   case ADDX | SUBX =>
     dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
     dsimp [Verifier.Abstract.Registers.checkInit, Instrumented.Shadow.Registers.checkInit]
-    dsimp [Instrumented.Shadow.Registers.get]
     intro h
     exact h
 

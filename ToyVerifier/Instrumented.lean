@@ -10,9 +10,6 @@ abbrev Registers := RegisterID → RegisterType
 
 namespace Registers
 
-def get (shadow : Shadow.Registers) (reg : RegisterID) : RegisterType :=
-  shadow reg
-
 def set (shadow : Shadow.Registers) (reg : RegisterID) (t : RegisterType) : Shadow.Registers :=
   fun (currentReg : RegisterID) =>
     if (currentReg == reg) then
@@ -21,13 +18,13 @@ def set (shadow : Shadow.Registers) (reg : RegisterID) (t : RegisterType) : Shad
       shadow currentReg
 
 def checkInit (shadow : Shadow.Registers) (reg : RegisterID) : Except RegisterID Unit :=
-  if shadow.get reg == .Uninitialized then
+  if shadow reg == .Uninitialized then
     Except.error reg
   else
     Except.ok ()
 
 instance : BEq Registers where
-  beq r1 r2 := allRegs.all (fun reg => r1.get reg == r2.get reg)
+  beq r1 r2 := allRegs.all (fun reg => r1 reg == r2 reg)
 
 def dump (regs : Registers) : List (RegisterID × RegisterType) :=
   allRegs.map (fun r => (r, regs r))
@@ -109,10 +106,10 @@ def initialState : State := {
 
 def run (prog : Program) : Except Error Machine.RegisterValue := do
   let state ← runHelper prog initialState Machine.maxFuel
-  if state.shadow.get .R0 == .Uninitialized then
+  if state.shadow .R0 == .Uninitialized then
     throw (.RegisterUninitialized state.machine.pc .R0)
   else
-    return state.machine.registers.get .R0
+    return state.machine.registers .R0
 
 #guard (
   -- Same bug, "MOVX R0, R1" (Reading R1 before writing it!)
