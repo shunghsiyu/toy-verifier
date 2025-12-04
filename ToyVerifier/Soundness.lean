@@ -126,13 +126,22 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
       dsimp [Except.bind] at h_v_checkHelper
       injection h_v_checkHelper
     | ok vNext =>
-      have h_step : ∃ iNext, Instrumented.step i p = Except.ok iNext ∧ Consistent vNext iNext
-       := step_consistent p v i h_cons vNext h_v_step
-      rcases h_step with ⟨iNext_one_step, h_i_step_ok, h_cons_next⟩
-      exists iNext_one_step
-      constructor
-      . sorry
-      . sorry
+      simp [h_v_step] at h_v_checkHelper
+      simp [bind] at h_v_checkHelper
+      simp [Except.bind] at h_v_checkHelper
+      by_cases h_v_halted : vNext.pc = v.pc
+      . simp [h_v_halted] at h_v_checkHelper
+        simp [pure, Except.pure] at h_v_checkHelper
+        have h_step := step_consistent p v i h_cons vNext h_v_step
+        rcases h_step with ⟨iNext, h_i_step_ok, h_cons_next⟩
+        exists iNext
+        constructor
+        . sorry
+        . sorry
+      . simp [h_v_halted] at h_v_checkHelper
+        have h_step := step_consistent p v i h_cons vNext h_v_step
+        rcases h_step with ⟨iNext, h_i_step_ok, h_cons_next⟩
+        sorry
 
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
