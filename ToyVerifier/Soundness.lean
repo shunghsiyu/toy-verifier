@@ -105,9 +105,18 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
   Consistent v i →
   ∀ vNext, Verifier.checkHelper p v fuel = Except.ok vNext →
   ∃ iNext, Instrumented.runHelper p i fuel = Except.ok iNext ∧ Consistent vNext iNext := by
+  intro h_cons
+  have h_pc_same : v.pc = i.machine.pc := h_cons.left
+  have h_regs_same : v.registers = i.shadow := h_cons.right
+  intro vNext
+  intro h_v_checkHelper
   cases fuel with
   | zero =>
-    sorry
+    simp [Verifier.checkHelper] at h_v_checkHelper
+    exists i
+    simp [Instrumented.runHelper]
+    rw [←h_v_checkHelper]
+    exact h_cons
   | succ =>
     sorry
 
