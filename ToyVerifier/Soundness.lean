@@ -135,8 +135,20 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
         rcases h_rec with ⟨i_final, h_i_rec_ok, h_cons_final⟩
         exists i_final
         constructor
-        . sorry
-        . sorry
+        . simp [Instrumented.runHelper]
+          simp [h_i_step_ok]
+          simp [bind]
+          simp [Except.bind]
+          simp [h_i_rec_ok]
+          simp [pure]
+          simp [Except.pure]
+          intro h_i_not_step_ok -- this should be false
+          have h_states_one_step_pc_same :  v_one_step.pc = i_one_step.machine.pc := h_cons_next.left
+          have h_states_pc_same : v.pc = i.machine.pc := h_cons.left
+          rw [←h_states_one_step_pc_same] at h_i_not_step_ok
+          rw [←h_states_pc_same] at h_i_not_step_ok
+          exact False.elim (h_pc_change h_i_not_step_ok)
+        . exact h_cons_final
       . sorry
 
 theorem soundness (p : Program) :
