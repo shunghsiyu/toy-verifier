@@ -106,18 +106,16 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
   ∀ vNext, Verifier.checkHelper p v fuel = Except.ok vNext →
   ∃ iNext, Instrumented.runHelper p i fuel = Except.ok iNext ∧ Consistent vNext iNext := by
   intro h_cons
-  have h_pc_same : v.pc = i.machine.pc := h_cons.left
-  have h_regs_same : v.registers = i.shadow := h_cons.right
-  intro vNext
+  intro v_final
   intro h_v_checkHelper
-  cases fuel with
+  induction fuel with
   | zero =>
     simp [Verifier.checkHelper] at h_v_checkHelper
     exists i
     simp [Instrumented.runHelper]
     rw [←h_v_checkHelper]
     exact h_cons
-  | succ n =>
+  | succ n ih =>
     simp [Verifier.checkHelper] at h_v_checkHelper
     cases h_v_step : Verifier.step v p with
     | error =>
@@ -125,23 +123,7 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
       simp [bind] at h_v_checkHelper
       dsimp [Except.bind] at h_v_checkHelper
       injection h_v_checkHelper
-    | ok vNext =>
-      simp [h_v_step] at h_v_checkHelper
-      simp [bind] at h_v_checkHelper
-      simp [Except.bind] at h_v_checkHelper
-      by_cases h_v_halted : vNext.pc = v.pc
-      . simp [h_v_halted] at h_v_checkHelper
-        simp [pure, Except.pure] at h_v_checkHelper
-        have h_step := step_consistent p v i h_cons vNext h_v_step
-        rcases h_step with ⟨iNext, h_i_step_ok, h_cons_next⟩
-        exists iNext
-        constructor
-        . sorry
-        . sorry
-      . simp [h_v_halted] at h_v_checkHelper
-        have h_step := step_consistent p v i h_cons vNext h_v_step
-        rcases h_step with ⟨iNext, h_i_step_ok, h_cons_next⟩
-        sorry
+    | ok vNext => sorry
 
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
