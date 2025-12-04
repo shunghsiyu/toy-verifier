@@ -108,7 +108,7 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
   intro h_cons
   intro v_final
   intro h_v_checkHelper
-  induction fuel with
+  induction fuel generalizing v i with
   | zero =>
     simp [Verifier.checkHelper] at h_v_checkHelper
     exists i
@@ -123,7 +123,21 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
       simp [bind] at h_v_checkHelper
       dsimp [Except.bind] at h_v_checkHelper
       injection h_v_checkHelper
-    | ok vNext => sorry
+    | ok v_one_step =>
+      simp [h_v_step] at h_v_checkHelper
+      simp [bind] at h_v_checkHelper
+      simp [Except.bind] at h_v_checkHelper
+      by_cases h_pc_change : v_one_step.pc ≠ v.pc
+      . simp [h_pc_change] at h_v_checkHelper
+        have h_step := step_consistent p v i h_cons v_one_step h_v_step
+        rcases h_step with ⟨i_one_step, h_i_step_ok, h_cons_next⟩
+        have h_rec := ih v_one_step i_one_step h_cons_next h_v_checkHelper
+        rcases h_rec with ⟨i_final, h_i_rec_ok, h_cons_final⟩
+        exists i_final
+        constructor
+        . sorry
+        . sorry
+      . sorry
 
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
