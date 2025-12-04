@@ -117,8 +117,18 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
     simp [Instrumented.runHelper]
     rw [←h_v_checkHelper]
     exact h_cons
-  | succ =>
-    sorry
+  | succ n =>
+    simp [Verifier.checkHelper] at h_v_checkHelper
+    cases h_v_step : Verifier.step v p with
+    | error =>
+      simp [h_v_step] at h_v_checkHelper
+      simp [bind] at h_v_checkHelper
+      dsimp [Except.bind] at h_v_checkHelper
+      injection h_v_checkHelper
+    | ok =>
+      cases h_i_step : Instrumented.step i p with
+      | error => sorry
+      | ok => sorry
 
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
