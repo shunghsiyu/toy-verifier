@@ -101,6 +101,16 @@ theorem step_consistent (prog : Program) (v : Verifier.State) (i : Instrumented.
         simp [Consistent]
         rw [←h_regs_same]
 
+theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.State) (fuel : Nat) :
+  Consistent v i →
+  ∀ vNext, Verifier.checkHelper p v fuel = Except.ok vNext →
+  ∃ iNext, Instrumented.runHelper p i fuel = Except.ok iNext ∧ Consistent vNext iNext := by
+  cases fuel with
+  | zero =>
+    sorry
+  | succ =>
+    sorry
+
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
   ∃ v, Instrumented.run p = Except.ok v := by
