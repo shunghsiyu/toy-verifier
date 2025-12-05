@@ -146,7 +146,27 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
         constructor
         . exact h_i_rec_ok
         . exact h_cons_final
-      . sorry
+      . have h_pc_eq : v_one_step.pc = v.pc := by
+          cases Classical.em (v_one_step.pc = v.pc) with
+          | inl h_is_eq => exact h_is_eq
+          | inr h_is_not_eq => exact False.elim (h_pc_change h_is_not_eq)
+        simp [h_pc_eq] at h_v_checkHelper
+        injection h_v_checkHelper with h_v_eq_v_final
+        subst h_v_eq_v_final
+        exists i
+        constructor
+        . simp [Instrumented.runHelper]
+          have h_step := step_consistent p v i h_cons v_one_step h_v_step
+          rcases h_step with ⟨i_one_step, h_i_step_ok, h_cons_next⟩
+          simp [h_i_step_ok]
+          simp [bind, Except.bind]
+          have h_i_pc_same : i_one_step.machine.pc = i.machine.pc := by
+            rw [←h_cons_next.left]
+            rw [←h_cons.left]
+            exact h_pc_eq
+          simp [h_i_pc_same]
+          rfl
+        . exact h_cons
 
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
