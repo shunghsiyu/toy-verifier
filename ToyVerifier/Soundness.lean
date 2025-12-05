@@ -1,4 +1,4 @@
-import ToyVerifier.Instrumented
+import ToyVerifier.Secure
 import ToyVerifier.Verifier
 
 namespace ToyVerifier.Soundness
@@ -6,43 +6,43 @@ namespace ToyVerifier.Soundness
 
 theorem instructionSafe_consistent (regs : RegisterID → RegisterType) (insn : Instruction) :
   Verifier.instructionSafe regs insn = Except.ok () →
-  Instrumented.instructionSafe regs insn = Except.ok () := by
+  Secure.instructionSafe regs insn = Except.ok () := by
   cases insn
   case MOVK =>
-    dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
+    dsimp [Verifier.instructionSafe, Secure.instructionSafe]
     intro h
     rfl
   case MOVX =>
-    dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
-    dsimp [Verifier.Abstract.Registers.checkInit, Instrumented.Shadow.Registers.checkInit]
+    dsimp [Verifier.instructionSafe, Secure.instructionSafe]
+    dsimp [Verifier.Abstract.Registers.checkInit, Secure.Shadow.Registers.checkInit]
     intro h
     exact h
   case ADDK | SUBK =>
-    dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
-    dsimp [Verifier.Abstract.Registers.checkInit, Instrumented.Shadow.Registers.checkInit]
+    dsimp [Verifier.instructionSafe, Secure.instructionSafe]
+    dsimp [Verifier.Abstract.Registers.checkInit, Secure.Shadow.Registers.checkInit]
     intro h
     exact h
   case ADDX | SUBX =>
-    dsimp [Verifier.instructionSafe, Instrumented.instructionSafe]
-    dsimp [Verifier.Abstract.Registers.checkInit, Instrumented.Shadow.Registers.checkInit]
+    dsimp [Verifier.instructionSafe, Secure.instructionSafe]
+    dsimp [Verifier.Abstract.Registers.checkInit, Secure.Shadow.Registers.checkInit]
     intro h
     exact h
 
 theorem stepInsn_consistent :
-  Verifier.stepInsn = Instrumented.stepInsn := by
+  Verifier.stepInsn = Secure.stepInsn := by
   funext regs insn
   cases insn
   case MOVK | MOVX | ADDK | SUBK | ADDX | SUBX =>
-    dsimp [Verifier.stepInsn, Instrumented.stepInsn]
+    dsimp [Verifier.stepInsn, Secure.stepInsn]
     rfl
 
-def Consistent (v : Verifier.State) (i : Instrumented.State) : Prop :=
+def Consistent (v : Verifier.State) (i : Secure.State) : Prop :=
   v.pc = i.machine.pc ∧ v.registers = i.shadow
 
-theorem step_consistent (prog : Program) (v : Verifier.State) (i : Instrumented.State) :
+theorem step_consistent (prog : Program) (v : Verifier.State) (i : Secure.State) :
   Consistent v i →
   ∀ vNext, Verifier.step v prog = Except.ok vNext →
-  ∃ iNext, Instrumented.step i prog = Except.ok iNext ∧ Consistent vNext iNext := by
+  ∃ iNext, Secure.step i prog = Except.ok iNext ∧ Consistent vNext iNext := by
   intro h_cons
   intro vNext
   intro h_v_step
@@ -58,7 +58,7 @@ theorem step_consistent (prog : Program) (v : Verifier.State) (i : Instrumented.
     rw [←h_v_step]
     exists i
     constructor
-    . simp [Instrumented.step]
+    . simp [Secure.step]
       rw [←h_pc_same]
       simp [h_vlookup]
     . exact h_cons
@@ -79,15 +79,15 @@ theorem step_consistent (prog : Program) (v : Verifier.State) (i : Instrumented.
       simp [Functor.map, Except.map] at h_v_step
       rw [←h_v_step]
       exists {
-        shadow := Instrumented.stepInsn i.shadow insn,
+        shadow := Secure.stepInsn i.shadow insn,
         machine := Machine.step i.machine prog,
       }
       constructor
-      . simp [Instrumented.step]
+      . simp [Secure.step]
         rw [←h_pc_same]
         simp [h_vlookup]
         simp [Except.mapError]
-        have h_i_safe : Instrumented.instructionSafe i.shadow insn = Except.ok () := by
+        have h_i_safe : Secure.instructionSafe i.shadow insn = Except.ok () := by
           apply instructionSafe_consistent
           rw [←h_regs_same]
           exact h_safe
@@ -101,10 +101,10 @@ theorem step_consistent (prog : Program) (v : Verifier.State) (i : Instrumented.
         simp [Consistent]
         rw [←h_regs_same]
 
-theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.State) (fuel : Nat) :
+theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Secure.State) (fuel : Nat) :
   Consistent v i →
   ∀ vNext, Verifier.checkHelper p v fuel = Except.ok vNext →
-  ∃ iNext, Instrumented.runHelper p i fuel = Except.ok iNext ∧ Consistent vNext iNext := by
+  ∃ iNext, Secure.runHelper p i fuel = Except.ok iNext ∧ Consistent vNext iNext := by
   intro h_cons
   intro v_final
   intro h_v_checkHelper
@@ -112,7 +112,7 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
   | zero =>
     simp [Verifier.checkHelper] at h_v_checkHelper
     exists i
-    simp [Instrumented.runHelper]
+    simp [Secure.runHelper]
     rw [←h_v_checkHelper]
     exact h_cons
   | succ n ih =>
@@ -134,7 +134,7 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
         have h_rec := ih v_one_step i_one_step h_cons_next h_v_checkHelper
         rcases h_rec with ⟨i_final, h_i_rec_ok, h_cons_final⟩
         exists i_final
-        simp [Instrumented.runHelper]
+        simp [Secure.runHelper]
         simp [h_i_step_ok]
         simp [bind]
         simp [Except.bind]
@@ -155,7 +155,7 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
         subst h_v_eq_v_final
         exists i
         constructor
-        . simp [Instrumented.runHelper]
+        . simp [Secure.runHelper]
           have h_step := step_consistent p v i h_cons v_one_step h_v_step
           rcases h_step with ⟨i_one_step, h_i_step_ok, h_cons_next⟩
           simp [h_i_step_ok]
@@ -170,9 +170,9 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
 
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
-  ∃ v, Instrumented.run p = Except.ok v := by
-  have h_init_consistent : Consistent Verifier.initialState Instrumented.initialState := by
-    simp [Verifier.initialState, Instrumented.initialState, Machine.initialState]
+  ∃ v, Secure.run p = Except.ok v := by
+  have h_init_consistent : Consistent Verifier.initialState Secure.initialState := by
+    simp [Verifier.initialState, Secure.initialState, Machine.initialState]
     constructor
     . simp
     . simp
@@ -185,7 +185,7 @@ theorem soundness (p : Program) :
   | ok v =>
     simp [bind]
     simp [Except.bind]
-    have h_run_ok := helperCheck_sound p Verifier.initialState Instrumented.initialState Machine.maxFuel h_init_consistent v h_checkHelper_ok
+    have h_run_ok := helperCheck_sound p Verifier.initialState Secure.initialState Machine.maxFuel h_init_consistent v h_checkHelper_ok
     rcases h_run_ok with ⟨i, h_i_run_ok, h_cons⟩
     cases h_r0_check : v.registers.get RegisterID.R0 with
     | Uninitialized => sorry

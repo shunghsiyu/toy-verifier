@@ -1,4 +1,4 @@
 import ToyVerifier.Machine
-import ToyVerifier.Instrumented
+import ToyVerifier.Secure
 import ToyVerifier.Verifier
 import ToyVerifier.Soundness

@@ -2,7 +2,7 @@
 import ToyVerifier.Machine
 import ToyVerifier.Types
 
-namespace ToyVerifier.Instrumented
+namespace ToyVerifier.Secure
 
 namespace Shadow
 
@@ -142,4 +142,4 @@ def run (prog : Program) : Except Error Machine.RegisterValue := do
   (run program).toOption == some 0x0000000000000009#64
 )
 
-end ToyVerifier.Instrumented
+end ToyVerifier.Secure
