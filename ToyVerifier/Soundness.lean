@@ -171,6 +171,24 @@ theorem helperCheck_sound (p : Program) (v : Verifier.State) (i : Instrumented.S
 theorem soundness (p : Program) :
   Verifier.check p = Except.ok () →
   ∃ v, Instrumented.run p = Except.ok v := by
-  sorry
+  have h_init_consistent : Consistent Verifier.initialState Instrumented.initialState := by
+    simp [Verifier.initialState, Instrumented.initialState, Machine.initialState]
+    constructor
+    . simp
+    . simp
+  simp [Verifier.check]
+  cases h_checkHelper_ok : Verifier.checkHelper p Verifier.initialState Machine.maxFuel with
+  | error =>
+    -- impossible, because checkHelper can't fail when check suceeded
+    simp [bind]
+    simp [Except.bind]
+  | ok v =>
+    simp [bind]
+    simp [Except.bind]
+    have h_run_ok := helperCheck_sound p Verifier.initialState Instrumented.initialState Machine.maxFuel h_init_consistent v h_checkHelper_ok
+    rcases h_run_ok with ⟨i, h_i_run_ok, h_cons⟩
+    cases h_r0_check : v.registers.get RegisterID.R0 with
+    | Uninitialized => sorry
+    | Initialized => sorry
 
 end ToyVerifier.Soundness
